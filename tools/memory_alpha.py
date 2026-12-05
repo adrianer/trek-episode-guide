@@ -20,7 +20,6 @@ import urllib.request
 
 MEMORY_ALPHA_BASE = "https://memory-alpha.fandom.com/api.php"
 BATCH_SIZE = 50
-MAX_DESCRIPTION_CHARS = 2400
 USER_AGENT = "TrekEpisodeGuideDataBuilder/1.0"
 
 
@@ -136,14 +135,6 @@ def _description_from_section(section: str) -> str:
         useful.append(paragraph)
 
     text = "\n\n".join(useful)
-    if len(text) > MAX_DESCRIPTION_CHARS:
-        cut = text[:MAX_DESCRIPTION_CHARS]
-        boundary = max(cut.rfind(". "), cut.rfind(".\n"),
-                       cut.rfind("! "), cut.rfind("? "))
-        if boundary > MAX_DESCRIPTION_CHARS * 0.55:
-            text = cut[:boundary + 1]
-        else:
-            text = cut.rsplit(" ", 1)[0] + "\u2026"
     return text.strip()
 
 
@@ -206,6 +197,26 @@ def extract_stardate(wikitext: str):
         return None
 
     return stardate
+
+
+def extract_year(wikitext: str):
+    """Extract the in-universe year from the episode infobox."""
+    match = re.search(r"^\|\s*date\s*=\s*([^\n]+)", wikitext,
+                      flags=re.IGNORECASE | re.MULTILINE)
+    if not match:
+        return None
+
+    value = match.group(1)
+    value = re.sub(r"<ref[^>]*>.*?</ref>", "", value,
+                   flags=re.IGNORECASE | re.DOTALL)
+    value = re.sub(r"<ref[^>]*/>", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\[\[[^\]|]+\|([^\]]+)\]\]", r"\1", value)
+    value = re.sub(r"\[\[([^\]]+)\]\]", r"\1", value)
+
+    years = re.findall(r"\b(1[89]\d{2}|2\d{3}|3[0-3]\d{2})\b", value)
+    if not years:
+        return None
+    return int(years[-1])
 
 
 def fetch_batch(titles):
@@ -323,9 +334,27 @@ def fetch_details(rows):
         if content:
             description = extract_description(content)
             stardate = extract_stardate(content)
-            if description or stardate is not None:
+            year = extract_year(content)
+            if description or stardate is not None or year is not None:
                 details[row["code"]] = {
                     "description": description,
                     "stardate": stardate,
+                    "year": year,
                 }
     return details
+
+
+def fetch_stardates(rows):
+    """Return {episode_code: stardate} for rows whose page has one."""
+    details = fetch_details(rows)
+    return {code: detail["stardate"] for code, detail in details.items()
+            if detail.get("stardate") is not None}
+
+
+def fetch_metadata(rows):
+    """Return {episode_code: {"stardate": ..., "year": ...}}."""
+    details = fetch_details(rows)
+    return {code: {
+                "stardate": detail.get("stardate"),
+                "year": detail.get("year"),
+            } for code, detail in details.items()}

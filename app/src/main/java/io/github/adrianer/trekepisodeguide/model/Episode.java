@@ -16,15 +16,13 @@
 package io.github.adrianer.trekepisodeguide.model;
 
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 import io.github.adrianer.trekepisodeguide.util.StringUtils;
 
 public class Episode implements Serializable {
 
-    private static final long serialVersionUID = 2L;
+    private static final long serialVersionUID = 3L;
 
     private int id;
 
@@ -46,9 +44,7 @@ public class Episode implements Serializable {
 
     private Long airdateSort;
 
-    private String description;
-
-    private ArrayList<String> imageUrls = new ArrayList<String>();
+    private Integer year;
 
     public Episode() {
     }
@@ -76,29 +72,6 @@ public class Episode implements Serializable {
             return null;
         }
         return this.titleSort.substring(0, 1).toUpperCase(Locale.US);
-    }
-
-    public int getImageCount() {
-        return this.imageUrls.size();
-    }
-
-    public boolean hasImageUrlAtIndex(int index) {
-        return StringUtils.isNotEmpty(this.getImageUrlAtIndex(index));
-    }
-
-    public String getImageUrlAtIndex(int index) {
-        if (index < 0 || index >= this.imageUrls.size()) {
-            return null;
-        }
-        return this.imageUrls.get(index);
-    }
-
-    public boolean hasThumbnailUrlAtIndex(int index) {
-        return this.hasImageUrlAtIndex(index);
-    }
-
-    public String getThumbnailUrlAtIndex(int index) {
-        return this.getImageUrlAtIndex(index);
     }
 
     public boolean isValid() {
@@ -145,11 +118,30 @@ public class Episode implements Serializable {
         return stardateSection;
     }
 
-    public String getStardateDisplay() {
-        if (StringUtils.isEmpty(this.stardateDisplay)) {
-            return "UNKNOWN";
+    public boolean hasUsableStardate() {
+        if (this.stardateSort == null) {
+            return false;
         }
-        return stardateDisplay;
+        // Enterprise-style stardates below 1000 are replaced by their
+        // in-universe year, but only when that year is 2200 or earlier. For
+        // later eras a real stardate always wins.
+        if (this.stardateSort >= 1000f) {
+            return true;
+        }
+        return this.year == null || this.year > 2200;
+    }
+
+    public String getStardateDisplay() {
+        if (this.hasUsableStardate()) {
+            if (StringUtils.isNotEmpty(this.stardateDisplay)) {
+                return this.stardateDisplay;
+            }
+            return String.valueOf(this.stardateSort);
+        }
+        if (this.year != null && this.year > 0) {
+            return "Y" + this.year;
+        }
+        return "UNKNOWN";
     }
 
     public Float getStardateSort() {
@@ -185,19 +177,8 @@ public class Episode implements Serializable {
         return this.airdateSort;
     }
 
-    public String getDescription() {
-        if (StringUtils.isEmpty(this.description)) {
-            return "";
-        }
-        return description;
-    }
-
-    public String getGridImageUrl() {
-        return this.getImageUrlAtIndex(0);
-    }
-
-    public List<String> getImageUrls() {
-        return this.imageUrls;
+    public Integer getYear() {
+        return this.year;
     }
 
     public void setId(int id) {
@@ -240,19 +221,8 @@ public class Episode implements Serializable {
         this.airdateSort = airdateSort;
     }
 
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public void setImageUrls(List<String> imageUrls) {
-        this.imageUrls = new ArrayList<String>();
-        if (imageUrls != null) {
-            for (String imageUrl : imageUrls) {
-                if (StringUtils.isNotEmpty(imageUrl)) {
-                    this.imageUrls.add(imageUrl);
-                }
-            }
-        }
+    public void setYear(Integer year) {
+        this.year = year;
     }
 
     @Override

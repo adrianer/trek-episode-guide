@@ -17,6 +17,7 @@ package io.github.adrianer.trekepisodeguide;
 
 import android.app.Application;
 
+import io.github.adrianer.trekepisodeguide.model.EpisodeContentRepository;
 import io.github.adrianer.trekepisodeguide.model.EpisodeRepository;
 import io.github.adrianer.trekepisodeguide.model.SeriesFilter;
 import io.github.adrianer.trekepisodeguide.model.TrekService;
@@ -27,6 +28,8 @@ public class TrekApplication extends Application {
 
     private TrekService trekService;
 
+    private EpisodeContentRepository episodeContentRepository;
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -34,10 +37,15 @@ public class TrekApplication extends Application {
         EpisodeRepository episodeRepository = new EpisodeRepository(this);
         this.trekService = new TrekService(episodeRepository);
         this.trekService.setEnabledSeries(SeriesFilter.getEnabledSeries(this));
+        this.episodeContentRepository = new EpisodeContentRepository(this);
     }
 
     public TrekService getTrekService() {
         return trekService;
+    }
+
+    public EpisodeContentRepository getEpisodeContentRepository() {
+        return episodeContentRepository;
     }
 
 }

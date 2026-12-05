@@ -44,7 +44,6 @@ public final class TrekImageLoader {
 
     private static final String TAG = "TrekImageLoader";
 
-    private static final long CACHE_TIME_TO_LIVE_MILLISECONDS = 30L * 24L * 60L * 60L * 1000L;
     private static final int CONNECT_TIMEOUT_MILLISECONDS = 15000;
     private static final int READ_TIMEOUT_MILLISECONDS = 20000;
     private static final int MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
@@ -83,7 +82,9 @@ public final class TrekImageLoader {
         };
         this.executor = Executors.newFixedThreadPool(4);
         this.mainHandler = new Handler(Looper.getMainLooper());
-        this.diskCacheDirectory = new File(applicationContext.getCacheDir(), "episode-images");
+        // Use filesDir rather than cacheDir: cached pictures should survive
+        // the system clearing caches, so a user does not download them again.
+        this.diskCacheDirectory = new File(applicationContext.getFilesDir(), "episode-images");
         if (!this.diskCacheDirectory.exists()) {
             this.diskCacheDirectory.mkdirs();
         }
@@ -167,7 +168,7 @@ public final class TrekImageLoader {
 
     private Bitmap loadFromDiskCache(String key, int requestedWidth, int requestedHeight, ScaleType scaleType) {
         File cacheFile = new File(this.diskCacheDirectory, key);
-        if (!cacheFile.isFile() || !isCacheFileValid(cacheFile)) {
+        if (!cacheFile.isFile()) {
             return null;
         }
 
@@ -176,11 +177,6 @@ public final class TrekImageLoader {
             return null;
         }
         return decode(data, requestedWidth, requestedHeight, scaleType);
-    }
-
-    private boolean isCacheFileValid(File cacheFile) {
-        long age = System.currentTimeMillis() - cacheFile.lastModified();
-        return age >= 0 && age <= CACHE_TIME_TO_LIVE_MILLISECONDS;
     }
 
     private Bitmap downloadAndDecode(String url, String key, int requestedWidth,

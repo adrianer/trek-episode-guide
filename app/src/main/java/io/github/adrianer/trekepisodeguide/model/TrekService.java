@@ -235,7 +235,30 @@ public class TrekService {
 
         Collections.sort(this.allEpisodesOrderedByStardate, new Comparator<Episode>() {
             public int compare(Episode lhs, Episode rhs) {
-                return Float.compare(stardateSortKey(lhs), stardateSortKey(rhs));
+                int lhsGroup = stardateGroup(lhs);
+                int rhsGroup = stardateGroup(rhs);
+                if (lhsGroup != rhsGroup) {
+                    return lhsGroup < rhsGroup ? -1 : 1;
+                }
+                if (lhsGroup == 1) {
+                    int compared = Integer.compare(lhs.getYear(), rhs.getYear());
+                    if (compared != 0) {
+                        return compared;
+                    }
+                    Float lhsStardate = lhs.getStardateSort();
+                    Float rhsStardate = rhs.getStardateSort();
+                    if (lhsStardate != null && rhsStardate != null) {
+                        compared = Float.compare(lhsStardate, rhsStardate);
+                        if (compared != 0) {
+                            return compared;
+                        }
+                    }
+                    return lhs.getTitleSort().compareToIgnoreCase(rhs.getTitleSort());
+                }
+                if (lhsGroup == 2) {
+                    return Float.compare(lhs.getStardateSort(), rhs.getStardateSort());
+                }
+                return lhs.getTitleSort().compareToIgnoreCase(rhs.getTitleSort());
             }
         });
 
@@ -258,17 +281,34 @@ public class TrekService {
         return this.allEpisodesOrderedByAirdate;
     }
 
-    private static float stardateSortKey(Episode episode) {
-        Float stardate = episode.getStardateSort();
-        if (stardate == null || stardate <= 0f) {
-            return Float.MAX_VALUE;
+    private static int stardateGroup(Episode episode) {
+        if (episode.hasUsableStardate()) {
+            return 2;
         }
-        return stardate;
+        Integer year = episode.getYear();
+        if (year != null && year > 0) {
+            return 1;
+        }
+        return 3;
+    }
+
+    public static String getStardateSectionLabel(Episode episode) {
+        if (episode.hasUsableStardate()) {
+            int bucket = ((int) (episode.getStardateSort() / 1000f)) * 1000;
+            return String.valueOf(bucket);
+        }
+        Integer year = episode.getYear();
+        if (year != null && year > 0) {
+            return "Y" + year;
+        }
+        return "UNKNOWN";
     }
 
     private static long airdateSortKey(Episode episode) {
         Long airdate = episode.getAirdateSort();
-        if (airdate == null || airdate <= 0L) {
+        // Dates before 1970 have negative epoch milliseconds. Only zero means
+        // "unknown" in the generated catalogue.
+        if (airdate == null || airdate == 0L) {
             return Long.MAX_VALUE;
         }
         return airdate;
@@ -306,7 +346,8 @@ public class TrekService {
         Map<String, List<Episode>> episodesOrderedByStardate = new LinkedHashMap<String, List<Episode>>();
 
         for (Episode episode : episodes) {
-            this.addEpisodeToSection(episodesOrderedByStardate, episode, episode.getStardateSection());
+            this.addEpisodeToSection(episodesOrderedByStardate, episode,
+                    getStardateSectionLabel(episode));
         }
 
         this.episodesGroupedByStardate = episodesOrderedByStardate;

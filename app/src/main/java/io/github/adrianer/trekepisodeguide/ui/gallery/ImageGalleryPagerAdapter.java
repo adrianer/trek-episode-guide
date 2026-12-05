@@ -15,29 +15,26 @@
  ******************************************************************************/
 package io.github.adrianer.trekepisodeguide.ui.gallery;
 
+import java.util.List;
+
 import android.os.Bundle;
 
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentStatePagerAdapter;
 
-import io.github.adrianer.trekepisodeguide.model.Episode;
-
 public class ImageGalleryPagerAdapter extends FragmentStatePagerAdapter {
 
-    private Episode episode;
+    private final List<String> imageUrls;
 
-    public ImageGalleryPagerAdapter(FragmentManager fragmentManager, Episode episode) {
+    public ImageGalleryPagerAdapter(FragmentManager fragmentManager, List<String> imageUrls) {
         super(fragmentManager);
-        this.episode = episode;
+        this.imageUrls = imageUrls;
     }
 
     @Override
     public int getCount() {
-        if (this.episode == null) {
-            return 1;
-        }
-        return Math.max(1, this.episode.getImageCount());
+        return Math.max(1, this.imageUrls.size());
     }
 
     @Override
@@ -45,10 +42,9 @@ public class ImageGalleryPagerAdapter extends FragmentStatePagerAdapter {
         ImageGalleryItemFragment fragment = new ImageGalleryItemFragment();
 
         Bundle arguments = new Bundle();
-
-        if (this.episode != null) {
-            String imageUrl = this.episode.getImageUrlAtIndex(position);
-            arguments.putString(ImageGalleryItemFragment.IMAGE_URL_EXTRA, imageUrl);
+        if (position >= 0 && position < this.imageUrls.size()) {
+            arguments.putString(ImageGalleryItemFragment.IMAGE_URL_EXTRA,
+                    this.imageUrls.get(position));
         }
 
         fragment.setArguments(arguments);

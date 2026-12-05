@@ -37,6 +37,7 @@
     <string name="retry_later">TAP TO RETRY</string>
 
     <string name="loading">Loading&#8230;</string>
+    <string name="description_unavailable">No description available.</string>
     <string name="no_episodes">Unable to load episodes from the bundled catalogue.</string>
 
     <string name="title_tab">ABC</string>

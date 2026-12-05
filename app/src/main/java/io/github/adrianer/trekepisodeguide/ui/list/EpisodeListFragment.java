@@ -15,6 +15,7 @@
  ******************************************************************************/
 package io.github.adrianer.trekepisodeguide.ui.list;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -25,6 +26,8 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.RelativeLayout;
 
@@ -34,12 +37,14 @@ import io.github.adrianer.trekepisodeguide.R;
 import io.github.adrianer.trekepisodeguide.TrekApplication;
 import io.github.adrianer.trekepisodeguide.model.Episode;
 import io.github.adrianer.trekepisodeguide.model.EpisodeListOrder;
+import io.github.adrianer.trekepisodeguide.model.TrekService;
 import io.github.adrianer.trekepisodeguide.ui.AbstractTrekListFragment;
 import io.github.adrianer.trekepisodeguide.ui.detail.EpisodeDetailActivity;
 import io.github.adrianer.trekepisodeguide.ui.detail.EpisodeDetailViewPagerFragment;
 import io.github.adrianer.trekepisodeguide.ui.events.EpisodePageSelectedEvent;
 import io.github.adrianer.trekepisodeguide.ui.events.EpisodeSelectedOnListEvent;
 import io.github.adrianer.trekepisodeguide.ui.events.ListOrderChangedEvent;
+import io.github.adrianer.trekepisodeguide.ui.view.LcarsIndexView;
 import io.github.adrianer.trekepisodeguide.util.TrekAsyncTask;
 import io.github.adrianer.trekepisodeguide.util.TrekEventBus;
 
@@ -59,7 +64,9 @@ public class EpisodeListFragment extends AbstractTrekListFragment {
 
     private View scrollIndexTopImageView;
 
-    private View scrollIndexMiddleImageView;
+    private ImageView scrollIndexMiddleImageView;
+
+    private LcarsIndexView scrollIndexLabelsView;
 
     private View scrollIndexBottomImageView;
 
@@ -68,6 +75,8 @@ public class EpisodeListFragment extends AbstractTrekListFragment {
     private int initialEpisodeId;
 
     private EpisodeListOrder selectedListOrder;
+
+    private final List<Integer> indexPositions = new ArrayList<Integer>();
 
     private final TrekEventBus.Listener<EpisodePageSelectedEvent> episodePageSelectedListener =
             new TrekEventBus.Listener<EpisodePageSelectedEvent>() {
@@ -93,7 +102,8 @@ public class EpisodeListFragment extends AbstractTrekListFragment {
 
         this.scrollIndexLinearLayout = rootView.findViewById(R.id.scroll_index);
         this.scrollIndexTopImageView = rootView.findViewById(R.id.scroll_index_top);
-        this.scrollIndexMiddleImageView = rootView.findViewById(R.id.scroll_index_middle);
+        this.scrollIndexMiddleImageView = (ImageView) rootView.findViewById(R.id.scroll_index_middle);
+        this.scrollIndexLabelsView = (LcarsIndexView) rootView.findViewById(R.id.scroll_index_labels);
         this.scrollIndexBottomImageView = rootView.findViewById(R.id.scroll_index_bottom);
 
         this.scrollIndexLinearLayout.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
@@ -149,6 +159,32 @@ public class EpisodeListFragment extends AbstractTrekListFragment {
         } else {
             this.getListView().setChoiceMode(ListView.CHOICE_MODE_NONE);
         }
+
+        if (this.scrollIndexLabelsView != null) {
+            this.scrollIndexLabelsView.setOnLabelSelectedListener(
+                    new LcarsIndexView.OnLabelSelectedListener() {
+                        @Override
+                        public void onLabelSelected(int index) {
+                            if (index >= 0 && index < indexPositions.size()
+                                    && getListView() != null) {
+                                int position = indexPositions.get(index);
+                                getListView().setSelectionFromTop(position, 0);
+                            }
+                        }
+                    });
+        }
+
+        this.getListView().setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(AbsListView view, int scrollState) {
+            }
+
+            @Override
+            public void onScroll(AbsListView view, int firstVisibleItem,
+                                 int visibleItemCount, int totalItemCount) {
+                updateIndexScrollThumb();
+            }
+        });
     }
 
     @Override
@@ -288,16 +324,141 @@ public class EpisodeListFragment extends AbstractTrekListFragment {
 
         this.listAdapter.notifyDataSetChanged();
 
-        //this is necessary to invalidate the previous SectionIndexer
-        this.getListView().setFastScrollEnabled(false);
-        this.getListView().setFastScrollEnabled(true);
-        this.getListView().setFastScrollAlwaysVisible(false);
-        this.getListView().setFastScrollAlwaysVisible(true);
-
+        this.updateCustomIndex();
         this.selectFirstVisibleEpisode();
 
         if (this.isLargeScreen()) {
             this.updateDetailFragmentForLargeScreens();
+        }
+    }
+
+    private void updateCustomIndex() {
+        if (this.scrollIndexLabelsView == null || this.listAdapter == null) {
+            return;
+        }
+
+        if (this.selectedListOrder == EpisodeListOrder.AIRDATE) {
+            this.showAirdateIndex();
+        } else if (this.selectedListOrder == EpisodeListOrder.STARDATE) {
+            this.showStardateIndex();
+        } else {
+            this.hideCustomIndex();
+            if (getListView() != null) {
+                getListView().setFastScrollEnabled(false);
+                getListView().setFastScrollEnabled(true);
+                getListView().setFastScrollAlwaysVisible(false);
+                getListView().setFastScrollAlwaysVisible(true);
+            }
+        }
+    }
+
+    private void hideCustomIndex() {
+        if (this.scrollIndexLabelsView == null) {
+            return;
+        }
+        this.indexPositions.clear();
+        this.scrollIndexLabelsView.setVisibility(View.GONE);
+        if (getListView() != null) {
+            getListView().setFastScrollEnabled(false);
+            getListView().setFastScrollEnabled(true);
+            getListView().setFastScrollAlwaysVisible(false);
+            getListView().setFastScrollAlwaysVisible(true);
+        }
+    }
+
+    private void showAirdateIndex() {
+        List<Episode> episodes = getTrekService().getAllEpisodes(EpisodeListOrder.AIRDATE);
+        int maximumYear = 0;
+        for (Episode episode : episodes) {
+            int year = parseYear(episode.getAirdateSection());
+            if (year > maximumYear) {
+                maximumYear = year;
+            }
+        }
+
+        List<String> labels = new ArrayList<String>();
+        List<Integer> positions = new ArrayList<Integer>();
+        if (maximumYear >= 1966) {
+            for (int year = 1966; year <= maximumYear; year += 3) {
+                Episode target = null;
+                for (Episode episode : episodes) {
+                    if (parseYear(episode.getAirdateSection()) >= year) {
+                        target = episode;
+                        break;
+                    }
+                }
+                if (target != null) {
+                    labels.add(String.valueOf(year));
+                    positions.add(findIndexForEpisodeId(target.getId()));
+                }
+            }
+        }
+
+        this.setCustomIndex(labels, positions);
+    }
+
+    private void showStardateIndex() {
+        List<Episode> episodes = getTrekService().getAllEpisodes(EpisodeListOrder.STARDATE);
+        List<String> labels = new ArrayList<String>();
+        List<Integer> positions = new ArrayList<Integer>();
+
+        String previousLabel = null;
+        for (Episode episode : episodes) {
+            String label = TrekService.getStardateSectionLabel(episode);
+            if (!label.equals(previousLabel) && !"UNKNOWN".equals(label)) {
+                labels.add(label);
+                positions.add(findIndexForEpisodeId(episode.getId()));
+                previousLabel = label;
+            }
+        }
+
+        if (labels.size() > 20) {
+            List<String> sampledLabels = new ArrayList<String>(20);
+            List<Integer> sampledPositions = new ArrayList<Integer>(20);
+            int lastIndex = labels.size() - 1;
+            for (int i = 0; i < 20; i++) {
+                int index = Math.round(i * lastIndex / 19f);
+                sampledLabels.add(labels.get(index));
+                sampledPositions.add(positions.get(index));
+            }
+            labels = sampledLabels;
+            positions = sampledPositions;
+        }
+
+        this.setCustomIndex(labels, positions);
+    }
+
+    private void updateIndexScrollThumb() {
+        if (this.scrollIndexLabelsView == null || getListView() == null) {
+            return;
+        }
+        int total = getListView().getCount();
+        int first = getListView().getFirstVisiblePosition();
+        int visible = getListView().getLastVisiblePosition() - first + 1;
+        float fraction = total <= visible || total <= 0
+                ? 0f : first / (float) (total - visible);
+        this.scrollIndexLabelsView.setScrollFraction(fraction);
+    }
+
+    private void setCustomIndex(List<String> labels, List<Integer> positions) {
+        this.indexPositions.clear();
+        this.indexPositions.addAll(positions);
+
+        this.scrollIndexLabelsView.setLabels(labels);
+        this.scrollIndexLabelsView.setVisibility(labels.isEmpty() ? View.GONE : View.VISIBLE);
+        this.updateIndexScrollThumb();
+
+        if (getListView() != null) {
+            getListView().setFastScrollEnabled(false);
+            getListView().setFastScrollAlwaysVisible(false);
+        }
+    }
+
+    private static int parseYear(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (Exception exception) {
+            return 0;
         }
     }
 
@@ -346,6 +507,7 @@ public class EpisodeListFragment extends AbstractTrekListFragment {
             Map<String, List<Episode>> result = getTrekService().getAllEpisodesGroupedByListOrder(listOrder);
             if (result.isEmpty()) {
                 showLoadingView(false, true);
+                this.hideCustomIndex();
             } else {
                 this.updateList(result);
             }

@@ -15,6 +15,9 @@
  ******************************************************************************/
 package io.github.adrianer.trekepisodeguide.ui.detail;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.drawable.AnimationDrawable;
@@ -27,7 +30,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.adrianer.trekepisodeguide.R;
+import io.github.adrianer.trekepisodeguide.TrekApplication;
 import io.github.adrianer.trekepisodeguide.model.Episode;
+import io.github.adrianer.trekepisodeguide.model.EpisodeContentRepository;
 import io.github.adrianer.trekepisodeguide.ui.AbstractTrekFragment;
 import io.github.adrianer.trekepisodeguide.ui.events.EpisodePageSelectedEvent;
 import io.github.adrianer.trekepisodeguide.ui.gallery.ImageGalleryActivity;
@@ -49,6 +54,8 @@ public class EpisodeDetailFragment extends AbstractTrekFragment {
     private TextView descriptionTextView;
 
     private TrekImageLoader imageLoader;
+    private EpisodeContentRepository contentRepository;
+    private List<String> imageUrls = new ArrayList<String>();
 
     private final TrekEventBus.Listener<EpisodePageSelectedEvent> episodePageSelectedListener =
             new TrekEventBus.Listener<EpisodePageSelectedEvent>() {
@@ -92,6 +99,8 @@ public class EpisodeDetailFragment extends AbstractTrekFragment {
         this.episode = (Episode) getArguments().getSerializable(EPISODE_SERIALIZABLE_EXTRA);
         this.episodeLayout = getArguments().getInt(EPISODE_LAYOUT_EXTRA);
         this.imageLoader = TrekImageLoader.get(getActivity());
+        this.contentRepository = ((TrekApplication) getActivity().getApplication())
+                .getEpisodeContentRepository();
     }
 
     @Override
@@ -109,18 +118,21 @@ public class EpisodeDetailFragment extends AbstractTrekFragment {
         super.onViewCreated(view, savedInstanceState);
 
         TrekEventBus.getDefault().register(EpisodePageSelectedEvent.class, this.episodePageSelectedListener);
+        this.loadRemoteContent();
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
         TrekEventBus.getDefault().unregister(EpisodePageSelectedEvent.class, this.episodePageSelectedListener);
+        this.rootView = null;
+        this.descriptionTextView = null;
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        if (!this.isLargeScreen()) {
+        if (!this.isLargeScreen() && this.rootView != null) {
             this.startAnimations(this.rootView);
         }
     }
@@ -128,14 +140,14 @@ public class EpisodeDetailFragment extends AbstractTrekFragment {
     @Override
     public void onPause() {
         super.onPause();
-        if (!this.isLargeScreen()) {
+        if (!this.isLargeScreen() && this.rootView != null) {
             this.stopAnimations(this.rootView);
         }
     }
 
     private void initViews() {
         this.descriptionTextView = (TextView) rootView.findViewById(R.id.description);
-        this.descriptionTextView.setText(this.episode.getDescription());
+        this.descriptionTextView.setText(R.string.loading);
 
         TextView starDate = (TextView) rootView.findViewById(R.id.star_date);
         starDate.setText(episode.getStardateDisplay());
@@ -171,23 +183,94 @@ public class EpisodeDetailFragment extends AbstractTrekFragment {
         int[] placeholderResourcesIds = new int[]{R.id.placeholder_first, R.id.placeholder_second, R.id.placeholder_third};
         int[] clickableContainer = new int[]{R.id.container_first, R.id.container_second, R.id.container_third};
 
-        for (int i = 0; i < progressResourcesIds.length; i++) {
+        for (int i = 0; i < imageResourcesIds.length; i++) {
             ImageView imageView = (ImageView) rootView.findViewById(imageResourcesIds[i]);
             View inProgressView = rootView.findViewById(progressResourcesIds[i]);
             View placeholderView = rootView.findViewById(placeholderResourcesIds[i]);
+            View container = rootView.findViewById(clickableContainer[i]);
 
-            if (episode.hasThumbnailUrlAtIndex(i)) {
-                this.loadThumbnail(episode.getThumbnailUrlAtIndex(i), imageView, inProgressView, placeholderView);
-            } else {
+            if (imageView != null) {
+                imageView.setImageDrawable(null);
+            }
+            if (inProgressView != null) {
                 inProgressView.setVisibility(View.GONE);
+            }
+            if (placeholderView != null) {
                 placeholderView.setVisibility(View.VISIBLE);
             }
-
-            View container = rootView.findViewById(clickableContainer[i]);
             if (container != null) {
                 container.setTag(i);
+                container.setOnClickListener(null);
+                container.setClickable(false);
+                container.setFocusable(false);
+            }
+        }
+    }
 
-                if (episode.hasImageUrlAtIndex(i)) {
+    private void loadRemoteContent() {
+        this.contentRepository.loadDescription(this.episode,
+                new EpisodeContentRepository.DescriptionCallback() {
+                    @Override
+                    public void onDescription(String description) {
+                        if (rootView == null || descriptionTextView == null) {
+                            return;
+                        }
+                        if (description == null || description.length() == 0) {
+                            descriptionTextView.setText(R.string.description_unavailable);
+                        } else {
+                            descriptionTextView.setText(description);
+                        }
+                    }
+
+                    @Override
+                    public void onError() {
+                        if (rootView != null && descriptionTextView != null) {
+                            descriptionTextView.setText(R.string.description_unavailable);
+                        }
+                    }
+                });
+
+        this.contentRepository.loadImageUrls(this.episode,
+                new EpisodeContentRepository.ImageUrlsCallback() {
+                    @Override
+                    public void onImageUrls(List<String> loadedImageUrls) {
+                        imageUrls = loadedImageUrls == null
+                                ? new ArrayList<String>() : loadedImageUrls;
+                        applyThumbnails();
+                    }
+
+                    @Override
+                    public void onError() {
+                        imageUrls = new ArrayList<String>();
+                        applyThumbnails();
+                    }
+                });
+    }
+
+    private void applyThumbnails() {
+        if (rootView == null) {
+            return;
+        }
+
+        int[] imageResourcesIds = new int[]{R.id.thumbnail_first, R.id.thumbnail_second, R.id.thumbnail_third};
+        int[] progressResourcesIds = new int[]{R.id.progress_first, R.id.progress_second, R.id.progress_third};
+        int[] placeholderResourcesIds = new int[]{R.id.placeholder_first, R.id.placeholder_second, R.id.placeholder_third};
+        int[] clickableContainer = new int[]{R.id.container_first, R.id.container_second, R.id.container_third};
+
+        for (int i = 0; i < imageResourcesIds.length; i++) {
+            ImageView imageView = (ImageView) rootView.findViewById(imageResourcesIds[i]);
+            View inProgressView = rootView.findViewById(progressResourcesIds[i]);
+            View placeholderView = rootView.findViewById(placeholderResourcesIds[i]);
+            View container = rootView.findViewById(clickableContainer[i]);
+
+            if (imageView == null || inProgressView == null || placeholderView == null) {
+                continue;
+            }
+
+            if (i < imageUrls.size()) {
+                this.loadThumbnail(imageUrls.get(i), imageView, inProgressView, placeholderView);
+                if (container != null) {
+                    container.setTag(i);
                     container.setClickable(true);
                     container.setFocusable(true);
                     container.setOnClickListener(new View.OnClickListener() {
@@ -196,7 +279,12 @@ public class EpisodeDetailFragment extends AbstractTrekFragment {
                             openImageGalleryAtIndex(galleryIndex);
                         }
                     });
-                } else {
+                }
+            } else {
+                imageView.setImageDrawable(null);
+                inProgressView.setVisibility(View.GONE);
+                placeholderView.setVisibility(View.VISIBLE);
+                if (container != null) {
                     container.setOnClickListener(null);
                     container.setClickable(false);
                     container.setFocusable(false);
@@ -207,6 +295,12 @@ public class EpisodeDetailFragment extends AbstractTrekFragment {
 
     private void loadThumbnail(String url, final ImageView imageView,
                                final View inProgressView, final View placeholderView) {
+        if (url == null) {
+            imageView.setImageDrawable(null);
+            inProgressView.setVisibility(View.GONE);
+            placeholderView.setVisibility(View.VISIBLE);
+            return;
+        }
         final String tag = url + "@200x150";
         imageView.setTag(tag);
         imageView.setImageDrawable(null);

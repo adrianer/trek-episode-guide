@@ -8,9 +8,12 @@ sources:
 * STAPI (https://stapi.co) for the classic series, season/episode numbers and
   stardates.
 * TVMaze (https://www.tvmaze.com/api) for the complete newer-series episode
-  lists, images, and as a description fallback.
-* Memory Alpha (https://memory-alpha.fandom.com) for the long episode
-  descriptions that the original app used, plus newer-series stardates.
+  lists.
+* Memory Alpha (https://memory-alpha.fandom.com) for stardates and in-universe
+  years (including newer series).
+
+Only the episode index is bundled. Descriptions and pictures are loaded by the
+app on demand and cached locally; see EpisodeContentRepository in the app.
 
 The generated file is committed so the app works without network access.
 Re-run this script only when you want to refresh the catalogue.
@@ -23,7 +26,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import html
 import json
 import re
 import sys
@@ -33,7 +35,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from memory_alpha import fetch_details
+from memory_alpha import fetch_metadata
 
 STAPI_BASE = "https://stapi.co/api/v1/rest"
 TVMAZE_BASE = "https://api.tvmaze.com"
@@ -104,14 +106,6 @@ def fetch_tvmaze_episodes(show_id: int):
     return fetch_json(f"{TVMAZE_BASE}/shows/{show_id}/episodes")
 
 
-def strip_html(value: str | None) -> str:
-    if not value:
-        return ""
-    text = re.sub(r"<[^>]+>", " ", value)
-    text = html.unescape(text)
-    return re.sub(r"\s+", " ", text).strip()
-
-
 def sort_title(title: str) -> str:
     title = title.strip()
     match = re.match(r"^(The|A|An)\s+(.+)$", title, re.IGNORECASE)
@@ -166,29 +160,6 @@ def format_airdate(value: str | None) -> tuple[str, str, str, int]:
     return value, display, str(date.year), epoch_milliseconds
 
 
-def normalize_title(title: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", title.lower())
-
-
-def build_tvmaze_index(show_id: int):
-    episodes = fetch_tvmaze_episodes(show_id)
-    by_number = {}
-    by_title = {}
-    for episode in episodes:
-        season = episode.get("season")
-        number = episode.get("number")
-        if season is not None and number is not None:
-            by_number[(season, number)] = episode
-        if episode.get("name"):
-            by_title[normalize_title(episode["name"])] = episode
-    return episodes, by_number, by_title
-
-
-def tvmaze_image(episode) -> str | None:
-    image = (episode or {}).get("image") or {}
-    return image.get("original") or image.get("medium")
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=OUTPUT)
@@ -198,13 +169,10 @@ def main():
 
     classic_by_title = {title.lower(): abbreviation for abbreviation, title, _ in CLASSIC_SERIES}
 
-    tvmaze_indexes = {}
     tvmaze_lists = {}
-    for abbreviation, title, show_id in ALL_SERIES:
+    for abbreviation, title, show_id in NEW_SERIES:
         print(f"TVMaze: {title}", file=sys.stderr)
-        episodes, by_number, by_title = build_tvmaze_index(show_id)
-        tvmaze_indexes[abbreviation] = (by_number, by_title)
-        tvmaze_lists[abbreviation] = episodes
+        tvmaze_lists[abbreviation] = fetch_tvmaze_episodes(show_id)
 
     rows = []
 
@@ -222,19 +190,14 @@ def main():
         if season is None or number is None or not title:
             continue
 
-        by_number, by_title = tvmaze_indexes[abbreviation]
-        # STAPI and TVMaze disagree about the episode order for some of the
-        # older series (notably TOS, where STAPI uses production order). Match
-        # by title first and only fall back to season/number.
-        tvmaze_episode = by_title.get(normalize_title(title)) or by_number.get((season, number))
-
-        description = strip_html((tvmaze_episode or {}).get("summary"))
-        image = tvmaze_image(tvmaze_episode)
-
         stardate = episode.get("stardateFrom")
         if stardate is None:
             stardate = episode.get("stardateTo")
         stardate_value, stardate_display, stardate_section = format_stardate(stardate)
+
+        year = episode.get("yearFrom")
+        if year is None:
+            year = episode.get("yearTo")
 
         airdate_value, airdate_display, airdate_section, airdate_sort = format_airdate(
             episode.get("usAirDate")
@@ -254,12 +217,10 @@ def main():
             "airdateDisplay": airdate_display,
             "airdateSection": airdate_section,
             "airdateSort": airdate_sort,
-            "description": description or "No description available.",
-            "images": [image] if image else [],
+            "year": int(year) if year is not None else None,
         })
 
-    # Newer series: use TVMaze's complete episode lists. Memory Alpha supplies
-    # descriptions and stardates later in the pipeline.
+    # Newer series: use TVMaze's complete episode lists.
     for abbreviation, title, show_id in NEW_SERIES:
         for episode in tvmaze_lists[abbreviation]:
             season = episode.get("season")
@@ -268,8 +229,6 @@ def main():
             if season is None or number is None or season <= 0 or not episode_title:
                 continue
 
-            description = strip_html(episode.get("summary"))
-            image = tvmaze_image(episode)
             airdate_value, airdate_display, airdate_section, airdate_sort = format_airdate(
                 episode.get("airdate")
             )
@@ -288,35 +247,37 @@ def main():
                 "airdateDisplay": airdate_display,
                 "airdateSection": airdate_section,
                 "airdateSort": airdate_sort,
-                "description": description or "No description available.",
-                "images": [image] if image else [],
+                "year": None,
             })
 
     try:
-        memory_alpha_details = fetch_details(rows)
+        metadata = fetch_metadata(rows)
     except Exception as error:
-        print(f"Memory Alpha details unavailable, falling back to TVMaze: {error}",
-              file=sys.stderr)
-        memory_alpha_details = {}
+        print(f"Memory Alpha metadata unavailable: {error}", file=sys.stderr)
+        metadata = {}
 
-    replaced_descriptions = 0
+    stardates_found = 0
+    years_found = 0
     for row in rows:
-        details = memory_alpha_details.get(row["code"])
+        details = metadata.get(row["code"])
         if not details:
             continue
 
-        description = details.get("description")
-        if description and (len(description) >= 200 or len(description) > len(row["description"])):
-            row["description"] = description
-            replaced_descriptions += 1
+        if row["year"] is None and details.get("year") is not None:
+            row["year"] = int(details["year"])
+            years_found += 1
 
-        if row["series"] in NEW_SERIES_CODES and details.get("stardate") is not None:
-            stardate_value, stardate_display, stardate_section = format_stardate(
-                details["stardate"]
-            )
+        stardate = details.get("stardate")
+        if stardate is not None and (
+                row["stardate"] is None
+                or (row["series"] in NEW_SERIES_CODES and row["stardate"] < 1000)):
+            stardate_value, stardate_display, stardate_section = format_stardate(stardate)
             row["stardate"] = stardate_value
             row["stardateDisplay"] = stardate_display
             row["stardateSection"] = stardate_section
+            stardates_found += 1
+
+    series_order = {abbreviation: index for index, (abbreviation, _, _) in enumerate(ALL_SERIES)}
 
     series_order = {abbreviation: index for index, (abbreviation, _, _) in enumerate(ALL_SERIES)}
     rows.sort(key=lambda row: (series_order[row["series"]], row["season"], row["episode"]))
@@ -332,11 +293,9 @@ def main():
         json.dump(rows, output, ensure_ascii=False, indent=1)
         output.write("\n")
 
-    missing_descriptions = sum(1 for row in rows if row["description"] == "No description available.")
-    missing_images = sum(1 for row in rows if not row["images"])
     print(f"Wrote {len(rows)} episodes to {args.output}", file=sys.stderr)
-    print(f"Memory Alpha descriptions: {replaced_descriptions}/{len(rows)}", file=sys.stderr)
-    print(f"Without description: {missing_descriptions}; without image: {missing_images}", file=sys.stderr)
+    print(f"Memory Alpha stardates filled: {stardates_found}; years filled: {years_found}",
+          file=sys.stderr)
 
 
 if __name__ == "__main__":

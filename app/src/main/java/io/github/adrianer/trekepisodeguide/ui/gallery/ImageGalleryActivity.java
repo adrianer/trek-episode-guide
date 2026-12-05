@@ -18,17 +18,22 @@ package io.github.adrianer.trekepisodeguide.ui.gallery;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.os.Bundle;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import android.os.Handler;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.viewpager.widget.ViewPager;
 
 import io.github.adrianer.trekepisodeguide.R;
+import io.github.adrianer.trekepisodeguide.TrekApplication;
 import io.github.adrianer.trekepisodeguide.model.Episode;
+import io.github.adrianer.trekepisodeguide.model.EpisodeContentRepository;
 import io.github.adrianer.trekepisodeguide.ui.AbstractTrekActivity;
 
 public class ImageGalleryActivity extends AbstractTrekActivity {
@@ -42,6 +47,9 @@ public class ImageGalleryActivity extends AbstractTrekActivity {
 
     private Episode selectedEpisode;
     private int selectedImageIndex;
+    private List<String> imageUrls = new ArrayList<String>();
+    private EpisodeContentRepository contentRepository;
+    private ProgressBar loadingProgress;
 
     private int currentPagerItem;
 
@@ -80,7 +88,7 @@ public class ImageGalleryActivity extends AbstractTrekActivity {
         }
 
         this.initViews();
-        this.initViewPagerAdapter();
+        this.loadImageUrls();
     }
 
     @Override
@@ -98,12 +106,56 @@ public class ImageGalleryActivity extends AbstractTrekActivity {
         this.bottomOverlay = findViewById(R.id.bottom_overlay);
 
         this.galleryViewPager = (ViewPager) findViewById(R.id.gallery_view_pager);
+        this.loadingProgress = (ProgressBar) findViewById(R.id.gallery_loading);
 
         this.imageGalleryAnimationProvider = new ImageGalleryAnimationProvider(this, topOverlay, bottomOverlay, galleryViewPager);
     }
 
+    private void loadImageUrls() {
+        if (this.selectedEpisode == null) {
+            this.imageUrls = new ArrayList<String>();
+            this.showGallery();
+            return;
+        }
+
+        this.contentRepository = ((TrekApplication) getApplication())
+                .getEpisodeContentRepository();
+        this.loadingProgress.setVisibility(View.VISIBLE);
+        this.galleryViewPager.setVisibility(View.GONE);
+
+        this.contentRepository.loadImageUrls(this.selectedEpisode,
+                new EpisodeContentRepository.ImageUrlsCallback() {
+                    @Override
+                    public void onImageUrls(List<String> loadedImageUrls) {
+                        imageUrls = loadedImageUrls == null
+                                ? new ArrayList<String>() : loadedImageUrls;
+                        showGallery();
+                    }
+
+                    @Override
+                    public void onError() {
+                        imageUrls = new ArrayList<String>();
+                        showGallery();
+                    }
+                });
+    }
+
+    private void showGallery() {
+        if (this.loadingProgress == null || this.galleryViewPager == null) {
+            return;
+        }
+        this.loadingProgress.setVisibility(View.GONE);
+        this.galleryViewPager.setVisibility(View.VISIBLE);
+
+        if (this.selectedImageIndex >= this.imageUrls.size()) {
+            this.selectedImageIndex = Math.max(0, this.imageUrls.size() - 1);
+        }
+
+        this.initViewPagerAdapter();
+    }
+
     private void initViewPagerAdapter() {
-        this.imageGalleryPagerAdapter = new ImageGalleryPagerAdapter(getSupportFragmentManager(), this.selectedEpisode);
+        this.imageGalleryPagerAdapter = new ImageGalleryPagerAdapter(getSupportFragmentManager(), this.imageUrls);
 
         this.galleryViewPager.setOffscreenPageLimit(1);
         this.galleryViewPager.setAdapter(this.imageGalleryPagerAdapter);
@@ -259,7 +311,7 @@ public class ImageGalleryActivity extends AbstractTrekActivity {
             nextButton.setClickable(true);
             previousButton.setClickable(true);
         }
-        int itemCount = this.selectedEpisode == null ? 1 : Math.max(1, this.selectedEpisode.getImageCount());
+        int itemCount = Math.max(1, this.imageUrls.size());
         if (currentPagerItem <= 0) {
             previousButton.setText("");
             previousButton.setClickable(false);

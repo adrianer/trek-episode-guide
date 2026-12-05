@@ -53,35 +53,6 @@
         android:background="@drawable/home_top_bar_animation"
         tools:ignore="ContentDescription" />
 
-    <LinearLayout
-        android:id="@+id/scroll_index"
-        android:layout_width="wrap_content"
-        android:layout_height="fill_parent"
-        android:layout_alignTop="@android:id/list"
-        android:layout_alignBottom="@android:id/list"
-        android:layout_alignParentRight="true"
-        android:orientation="vertical">
-
-        <ImageView android:id="@+id/scroll_index_top"
-            android:layout_width="wrap_content"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            tools:ignore="ContentDescription" />
-
-        <ImageView android:id="@+id/scroll_index_middle"
-            android:layout_width="wrap_content"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            tools:ignore="ContentDescription" />
-
-        <ImageView android:id="@+id/scroll_index_bottom"
-            android:layout_width="wrap_content"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            tools:ignore="ContentDescription" />
-
-    </LinearLayout>
-
     <ListView android:id="@android:id/list"
         android:layout_width="fill_parent"
         android:layout_height="fill_parent"
@@ -105,6 +76,48 @@
         android:textColor="@android:color/white"
         android:textSize="30sp"
         android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/scroll_index_container"
+        android:layout_width="78dp"
+        android:layout_height="fill_parent"
+        android:layout_alignTop="@android:id/list"
+        android:layout_alignBottom="@android:id/list"
+        android:layout_alignParentRight="true">
+
+        <LinearLayout
+            android:id="@+id/scroll_index"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <ImageView android:id="@+id/scroll_index_top"
+                android:layout_width="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                tools:ignore="ContentDescription" />
+
+            <ImageView android:id="@+id/scroll_index_middle"
+                android:layout_width="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                tools:ignore="ContentDescription" />
+
+            <ImageView android:id="@+id/scroll_index_bottom"
+                android:layout_width="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                tools:ignore="ContentDescription" />
+
+        </LinearLayout>
+
+        <io.github.adrianer.trekepisodeguide.ui.view.LcarsIndexView
+            android:id="@+id/scroll_index_labels"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+    </FrameLayout>
 
     <ImageView android:id="@+id/home_bottom_bar"
         android:layout_width="fill_parent"

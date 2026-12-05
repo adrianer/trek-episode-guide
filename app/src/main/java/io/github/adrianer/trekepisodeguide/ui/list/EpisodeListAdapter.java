@@ -27,7 +27,9 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import io.github.adrianer.trekepisodeguide.R;
+import io.github.adrianer.trekepisodeguide.TrekApplication;
 import io.github.adrianer.trekepisodeguide.model.Episode;
+import io.github.adrianer.trekepisodeguide.model.EpisodeContentRepository;
 import io.github.adrianer.trekepisodeguide.model.EpisodeListOrder;
 import io.github.adrianer.trekepisodeguide.util.StringUtils;
 import io.github.adrianer.trekepisodeguide.util.TrekImageLoader;
@@ -36,6 +38,7 @@ public class EpisodeListAdapter extends ArrayAdapter<Episode> {
 
     private final LayoutInflater layoutInflater;
     private final TrekImageLoader imageLoader;
+    private final EpisodeContentRepository contentRepository;
 
     private EpisodeListOrder listOrder;
 
@@ -43,6 +46,8 @@ public class EpisodeListAdapter extends ArrayAdapter<Episode> {
         super(context, R.layout.episode_list_item, episodes);
         this.layoutInflater = LayoutInflater.from(context);
         this.imageLoader = TrekImageLoader.get(context);
+        this.contentRepository = ((TrekApplication) context.getApplicationContext())
+                .getEpisodeContentRepository();
 
         this.listOrder = listOrder;
         if (this.listOrder == null) {
@@ -73,7 +78,11 @@ public class EpisodeListAdapter extends ArrayAdapter<Episode> {
 
         Episode episode = this.getItem(position);
 
-        this.loadThumbnail(episode.getGridImageUrl(), holder.thumbnail, holder.progress, holder.placeholder);
+        holder.thumbnail.setTag(episode.getCode());
+        holder.thumbnail.setImageDrawable(null);
+        holder.progress.setVisibility(View.VISIBLE);
+        holder.placeholder.setVisibility(View.GONE);
+        this.loadPreviewImage(episode, holder.thumbnail, holder.progress, holder.placeholder);
 
         holder.title.setText(episode.getTitleDisplay());
 
@@ -105,6 +114,30 @@ public class EpisodeListAdapter extends ArrayAdapter<Episode> {
         float thumbnailHeight = (thumbnailWidth * 3) / 4;
 
         thumbnailLayout.getLayoutParams().height = (int) thumbnailHeight;
+    }
+
+    private void loadPreviewImage(final Episode episode, final ImageView imageView,
+                                  final View inProgressView, final View placeholderView) {
+        final String requestTag = episode.getCode();
+        this.contentRepository.loadImageUrls(episode, new EpisodeContentRepository.ImageUrlsCallback() {
+            @Override
+            public void onImageUrls(List<String> imageUrls) {
+                if (!requestTag.equals(imageView.getTag())) {
+                    return;
+                }
+                String url = imageUrls == null || imageUrls.isEmpty() ? null : imageUrls.get(0);
+                loadThumbnail(url, imageView, inProgressView, placeholderView);
+            }
+
+            @Override
+            public void onError() {
+                if (requestTag.equals(imageView.getTag())) {
+                    imageView.setImageDrawable(null);
+                    inProgressView.setVisibility(View.GONE);
+                    placeholderView.setVisibility(View.VISIBLE);
+                }
+            }
+        });
     }
 
     private void loadThumbnail(final String url, final ImageView imageView,
