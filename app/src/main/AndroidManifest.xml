@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2013 AppGlu, Inc.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Episode data is bundled with the app. The only network access is for
+         downloading episode images, which are cached inside the app's private
+         cache directory. No Google Play services or external storage access is
+         required. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <supports-screens
+        android:smallScreens="false"
+        android:normalScreens="true"
+        android:largeScreens="true"
+        android:xlargeScreens="true" />
+
+    <application
+        android:name=".TrekApplication"
+        android:allowBackup="true"
+        android:icon="@drawable/icon"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".ui.HomeActivity"
+            android:clearTaskOnLaunch="true"
+            android:exported="true"
+            android:theme="@style/AppTheme.NoTitleBar">
+            <intent-filter android:label="@string/app_name_shortcut">
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ui.SplashActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/AppTheme.NoTitleBar" />
+
+        <activity
+            android:name=".ui.list.EpisodeListActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.detail.EpisodeDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.settings.SeriesSettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.gallery.ImageGalleryActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoTitleBar" />
+
+    </application>
+
+</manifest>

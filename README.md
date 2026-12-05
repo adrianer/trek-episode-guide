@@ -1,117 +1,182 @@
 Trek Episode Guide
 ==================
 
-The Trek Episode Guide is an Android sample app that shows of the capabilities of the AppGlu platform. The app is also available in the Google Play store.
+An offline-first Star Trek episode guide for Android. This is a rewrite of the
+original 2013 AppGlu sample app. It no longer uses the AppGlu SDK, Google Cloud
+Messaging (GCM), Google Play services, or any other Google Play library, so it
+runs on Google-free Android systems such as GrapheneOS and other AOSP builds.
 
-To learn more about AppGlu visit us at http://appglu.com, email sales@appglu.com, or call 1-415-457-1111.
+What changed
+------------
 
-Follow the steps below to get the app running:
+The old app obtained its catalogue from the AppGlu backend, used AppGlu for
+analytics and image caching, and registered for GCM push notifications. All of
+that is gone:
 
-1. [Download](https://github.com/appglu/trek-episode-guide/archive/master.zip) the source code.
-2. Make sure you have the [Android SDK](http://developer.android.com/sdk/index.html) installed (version 4.0+ Api Level 14).
-3. Open the project in Eclipse or your favorite IDE.
-3. Set up the project to use the API key/secret of your private AppGlu app.
-    1. Under the `res/values` folder of the project open the file `environment.xml`.
-    2. Replace the API key/secret placeholders with the information of your own private AppGlu environment.
-4. Run the app in a device or emulator.
+* **No AppGlu SDK.** The episode catalogue is bundled in
+  `app/src/main/assets/episodes.json` and read locally. No account, API key, or
+  backend is required.
+* **No GCM/FCM or Google Play services.** Push notifications were removed. The
+  app declares only the `INTERNET` permission (used for episode images) and has
+  no Google Play dependencies.
+* **No analytics.** The AppGlu analytics events were removed.
+* **No external storage access.** Downloaded images are cached in the app's
+  private cache directory.
+* **No greenrobot EventBus, Spring, Jackson, or other SDK jars.** Fragment
+  communication uses a small local event bus, HTTP/image work uses
+  `HttpURLConnection` and `BitmapFactory`, and JSON is parsed with Android's
+  built-in `org.json`.
+* **Modern build.** The Eclipse/Ant project was replaced with a Gradle project
+  targeting Android 14 (`compileSdk`/`targetSdk` 34, `minSdk` 23).
 
-The app should automatically synchronize with AppGlu at startup. Content changes you make in AppGlu will get automatically synchronized everytime the app is launched. Analytics are captured and submitted to AppGlu everytime the app closes. The app also registers at GCM (Google Cloud Message) to receive push notifications. You can experiment sending notification messages to your own devices after you have it integrated with your instance of the Trek AppGlu demo environment. 
+The only runtime dependencies are AndroidX Fragment and AndroidX ViewPager.
+They are ordinary open-source libraries bundled into the APK; they do not
+require Google Play services.
 
-Below we highlight the integration points between the app and the AppGlu SDK. For more information check out the [Android SDK Integration Guide](https://github.com/appglu/appglu-androidsdk/wiki/Android-SDK-Integration-Guide), the SDK reference [Javadocs](http://appglu.github.com/appglu-androidsdk/javadoc/index.html), or the [AppGlu Documentation Page](http://docs.appglu.com).
+Features
+--------
 
-### SDK initialization
+* Episode list ordered by title, stardate, or air date, with section headers and
+  fast scrolling.
+* Series filter behind the LCARS-style SERIES tab to show or hide all twelve
+  series: TOS, TAS, TNG, DS9, VOY, ENT, DIS, PIC, LD, PRO, SNW, and SA. The
+  selection is persisted and applied immediately.
+* Detail views with stardates, air dates, descriptions, and images.
+* Two-pane layout on tablets and large screens.
+* Image gallery with three optional images per episode.
+* Locally stored "liked" markers (shared preferences).
+* Works offline once an image has been cached.
 
-The SDK is initialized in the `onCreate()` method of the `TrekApplication` class (application main class). There we setup the API key and secret (which is read from the XML file mentioned above) and also provide an instance of the `DatabaseHelper` that is used to configure the database.  
+Episode data
+------------
 
-The `TrekDatabaseHelper` is a subclass of `SyncDatabaseHelper`, which in turn is a subclass of `SQLiteOpenHelper` that developers are familiar with when using SQLite databases. The subclass of `SyncDatabaseHelper` is very similar to subclasses of `SQLiteOpenHelper`, the only exception is that the `onCreate()` method is called `onCreateAppDatabase()` and the `onUpgrade()` method is called `onUpgradeAppDatabase()`.
+`app/src/main/assets/episodes.json` contains 950 episodes from *The Original
+Series*, *The Animated Series*, *The Next Generation*, *Deep Space Nine*,
+*Voyager*, *Enterprise*, *Discovery*, *Picard*, *Lower Decks*, *Prodigy*,
+*Strange New Worlds*, and *Starfleet Academy*.
 
-### Content synchronization  
+The file is generated by:
 
-The database synchronization gets triggered in the `startAppGluSync()` method of `SplashActivity`, the app's first activity. The synchronization progress is monitored by `syncListener`, which is also created and registered in the same class. Once the synchronization is completed the app proceeds to the next activity.
-
-```java
-// Synchronization is started
-AppGlu.syncApi().startSyncIntentService(SyncIntentServiceRequest.syncDatabase());  
-    
-// Register listener for sync progress events
-AppGlu.syncApi().registerSyncListener(syncListener);
+```sh
+python3 tools/generate_episode_data.py
 ```
 
-When the synchronization listener `onFinish()` callback gets called the database is ready to be used. In this app, after the sync finishes, we load the list of episodes in an async task:
+The script combines:
 
-```java
-// Handle sychronization progress events
-private SyncListener syncListener = new SyncListener() {
+* [STAPI](https://stapi.co) — the classic series, season/episode numbers, and
+  stardates.
+* [TVMaze](https://www.tvmaze.com/api) — the complete episode lists for the
+  newer series (whose STAPI data stopped around 2022), episode images, and a
+  fallback description.
+* [Memory Alpha](https://memory-alpha.fandom.com) — the long episode synopses
+  used by the original app, plus newer-series stardates. The generator extracts
+  the first part of each episode's Summary section (up to 2,400 characters).
 
-    public void onFinish(boolean wasSuccessful) {
-        ...
-        
-        LoadEpisodesAsyncTask task = new LoadEpisodesAsyncTask();
-        task.execute();
-    }
+The generated catalogue is committed so the app does not need a network
+connection to start. Episode images are loaded from TVMaze's static CDN on
+demand and cached for 30 days in the app cache. If no image is available the
+app shows its bundled placeholder artwork.
 
-};
+The first rewrite used TVMaze's short one-paragraph summaries because the
+original AppGlu content was gone. Those summaries are much shorter than the
+Memory Alpha plot synopses the original app displayed. The generator now uses
+Memory Alpha as its primary description source and keeps only the first part of
+each Summary section (up to 2,400 characters); TVMaze is just a fallback for
+pages that cannot be matched. A few very recent episodes do not have full
+Memory Alpha summaries yet, so they use the longer of Memory Alpha's lead
+synopsis and TVMaze's summary.
+
+Episode data and images remain the property of their respective owners. This
+project is an unofficial fan guide and is not affiliated with CBS, Paramount,
+Memory Alpha, STAPI, or TVMaze.
+
+Building
+--------
+
+Requirements:
+
+* JDK 17
+* Android SDK with platform 34 and build-tools 34
+
+Build the debug APK:
+
+```sh
+./gradlew assembleDebug
 ```
 
-The synchronization has the option to synchronize just the tables or the tables and files. In this sample app we're synchronizing just the tables, the files are downloaded on-the-fly as they're displayed. The SDK provides helper methods to assist on the download of the files and keep them in a local cache.
+The APK is written to:
 
-In the `EpisodeListAdapter` class we make a call to `AppGlu.storageApi().retrieveBitmapFromCacheManager()` to check if the image is in cache, if it's not we add it to a queue that processes the download of the files by making a call to `AppGlu.storageApi().downloadAsBitmap()`.
-
-
-### Analytics
-
-The Android SDK provides two ways to manage analytics sessions lifecycle and make sure sessions are kept alive as the user navigates through the app's activities. In this app we use the more convinient approach of extending fragments from the `AppGluAnalyticsFragmentActivity` base class that already takes care of that.  
-
-Analytics events are logged in the `AnalyticsEventLogger` class, which acts as a Facade for all the other classes that trigger analytics events and simplifies the reuse and maintenance of events names and properties.
-
-The example below shows the event logged when an episode is viewed:
-
-```java
-public static void logEpisodeViewedEvent(Episode episode) {
-    AnalyticsSessionEvent event = new AnalyticsSessionEvent("episode.viewed");
-    event.addParameter("episode.id", episode.getCode());
-        
-    AppGlu.analyticsApi().logEvent(event);
-}
+```
+app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### Push Notifications
+Build a signed local distribution APK:
 
-The app registers for push notification at startup, when the `onCreate` method of Application class is called. By calling the `registerForPushNotifications()` method the SDK automatically registers in the GCM server and stores the device identifier in AppGlu. 
-
-```java
-String gcmSenderId = this.getResources().getString(R.string.gcm_sender_id);
-AppGlu.pushApi().registerForPushNotifications(this, gcmSenderId);
+```sh
+./gradlew assembleDist
 ```
 
-Messages received are handled by a custom subclass of the `GCMBaseIntentService` class, similar to the way it's explained in the [GCM Getting Started](http://developer.android.com/google/gcm/gs.html) docs. 
-The AppGlu SDK has a convenient subclass called `AppGluGCMBaseIntentService` that handles things like device identifier registration and provides the `onNotificationReceived()` callback with easy access to the message payload.
+The dist build is signed with the standard Android debug keystore from
+`~/.android/debug.keystore` (alias `androiddebugkey`, password `android`) and is
+written to:
 
-```java
-public class GCMIntentService extends AppGluGCMBaseIntentService {
-    @Override
-    protected String[] getSenderIds(Context context) {
-        String gcmSenderId = context.getResources().getString(R.string.gcm_sender_id);
-    	return new String[] {gcmSenderId};
-    }
-    
-    @Override
-    public void onNotificationReceived(Context context, PushNotification pushNotification) {
-    	String notificationTitle = this.getNotificationTitle(context, pushNotification);
-    	
-        Notification.Builder builder = new Notification.Builder(context)  
-            .setContentTitle(notificationTitle)  
-            .setContentText(pushNotification.getContent())
-            .setSmallIcon(R.drawable.notification_icon)  
-            .setAutoCancel(true)  
-            .setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_LIGHTS);
-            
-        ...
-        
-        NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-    	notificationManager.notify(NOTIFICATION_ID, builder.getNotification());
-    }
-}
+```
+app/build/outputs/apk/dist/app-dist.apk
 ```
 
+This is convenient for local installation and testing, but it is **not** a
+production signing key. To use another key, override the defaults with Gradle
+properties:
 
+```sh
+./gradlew assembleDist \
+  -PDIST_STORE_FILE=/path/to/release.jks \
+  -PDIST_STORE_PASSWORD=... \
+  -PDIST_KEY_ALIAS=... \
+  -PDIST_KEY_PASSWORD=...
+```
+
+Install either APK on a device or emulator:
+
+```sh
+adb install -r app/build/outputs/apk/dist/app-dist.apk
+```
+
+The Gradle wrapper downloads Gradle 8.10.2. If you prefer a local SDK
+installation, create `local.properties` with:
+
+```properties
+sdk.dir=/path/to/android-sdk
+```
+
+Project layout
+--------------
+
+| Path | Purpose |
+|---|---|
+| `app/src/main/java/.../TrekApplication.java` | Application entry point; creates the catalogue service |
+| `app/src/main/java/.../model/EpisodeRepository.java` | Reads the bundled JSON catalogue |
+| `app/src/main/java/.../model/TrekService.java` | Sorting, grouping, lookups, series filtering |
+| `app/src/main/java/.../model/SeriesFilter.java` | Persisted series show/hide preferences |
+| `tools/memory_alpha.py` | Memory Alpha synopsis importer and wikitext cleaner |
+| `app/src/main/java/.../ui/settings/SeriesSettingsActivity.java` | Series settings screen |
+| `app/src/main/java/.../util/TrekImageLoader.java` | Memory + private-disk image cache with HTTP loading |
+| `app/src/main/java/.../util/TrekAsyncTask.java` | Small background-task helper |
+| `app/src/main/java/.../util/TrekEventBus.java` | Process-local fragment event bus |
+| `app/src/main/res/` | Layouts and drawables, including the original LCARS artwork |
+| `tools/generate_episode_data.py` | Catalogue generator |
+
+Notes
+-----
+
+* The application ID changed from `com.appglu.trekepisodeguide` to
+  `io.github.adrianer.trekepisodeguide`, so the rewritten app installs alongside
+  an old copy instead of trying to upgrade it. Liked episodes from the old app
+  are not migrated.
+* The package name and the original source files retain their Apache 2.0
+  copyright headers.
+* The app targets Android 14. Android 15/16 devices may show the system's
+  edge-to-edge behavior; the layouts still work, but the original 2013 LCARS
+  artwork was designed for older full-screen devices.
+* There is no test suite. Verification is manual: build the APK, install it,
+  and check the list, tabs, detail pager, gallery, and offline image fallback.

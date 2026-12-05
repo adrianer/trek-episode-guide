@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The Trek Episode Guide contributors
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="24dp"
+        android:paddingTop="24dp"
+        android:paddingRight="24dp"
+        android:paddingBottom="24dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="18dp"
+            android:text="@string/series_settings_hint"
+            android:textColor="@color/splash_screen_light_grey"
+            android:textSize="20sp" />
+
+        <CheckBox
+            android:id="@+id/series_tos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_tos"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_tas"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_tas"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_tng"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_tng"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_ds9"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_ds9"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_voy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_voy"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_ent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_ent"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_dis"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_dis"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_pic"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_pic"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_ld"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_ld"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_pro"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_pro"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_snw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_snw"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <CheckBox
+            android:id="@+id/series_sa"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/series_sa"
+            android:textColor="@android:color/white"
+            android:textSize="22sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/series_settings_applies_immediately"
+            android:textColor="@color/splash_screen_dark_grey"
+            android:textSize="18sp" />
+
+    </LinearLayout>
+
+</ScrollView>

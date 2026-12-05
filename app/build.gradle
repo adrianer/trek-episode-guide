@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.adrianer.trekepisodeguide'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.adrianer.trekepisodeguide'
+        minSdk 23
+        targetSdk 34
+        versionCode 2
+        versionName '2.0.0'
+    }
+
+    signingConfigs {
+        dist {
+            // Local distribution builds are signed with the standard Android
+            // debug keystore. Override these values with Gradle properties for
+            // a real release key.
+            storeFile file(project.findProperty('DIST_STORE_FILE')
+                    ?: "${System.getProperty('user.home')}/.android/debug.keystore")
+            storePassword project.findProperty('DIST_STORE_PASSWORD') ?: 'android'
+            keyAlias project.findProperty('DIST_KEY_ALIAS') ?: 'androiddebugkey'
+            keyPassword project.findProperty('DIST_KEY_PASSWORD') ?: 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        dist {
+            initWith release
+            signingConfig signingConfigs.dist
+            matchingFallbacks = ['release']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+configurations.all {
+    resolutionStrategy {
+        // AndroidX lifecycle pulls in an old Kotlin stdlib-jdk8 while the rest
+        // of the graph uses a newer stdlib. Align them to avoid duplicate
+        // classes in the APK.
+        force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.20'
+        force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.20'
+        force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20'
+    }
+}
+
+dependencies {
+    implementation 'androidx.fragment:fragment:1.6.2'
+    implementation 'androidx.viewpager:viewpager:1.0.0'
+}
